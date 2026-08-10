@@ -13,6 +13,8 @@ error would prove the request escaped to the network.
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 import pytest
 from fastmcp.exceptions import ValidationError
 
@@ -25,8 +27,15 @@ UNREACHABLE = "http://127.0.0.1:1"
 KL = {"lat": 3.15, "lon": 101.71}
 
 
+@lru_cache(maxsize=1)
 def _server():
-    """A server whose upstreams are unreachable, so any escaped call fails loudly."""
+    """A server whose upstreams are unreachable, so any escaped call fails loudly.
+
+    Built once for the module: construction registers every tool and opens three
+    HTTP clients, which dominated this file's runtime when repeated per test.
+    Sharing is safe here because every call in this module is expected to fail,
+    and failures are never written to the cache.
+    """
     return build_server(
         settings=Settings(
             nominatim_base_url=UNREACHABLE,

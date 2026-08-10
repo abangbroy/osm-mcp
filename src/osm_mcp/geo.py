@@ -12,18 +12,6 @@ from collections.abc import Iterable
 EARTH_RADIUS_M = 6_371_000.0
 
 
-def haversine_m(
-    lat1: float, lon1: float, lat2: float, lon2: float, radius_m: float = EARTH_RADIUS_M
-) -> float:
-    """Great-circle distance between two points in metres (straight-line proxy)."""
-    phi1 = math.radians(lat1)
-    phi2 = math.radians(lat2)
-    dphi = math.radians(lat2 - lat1)
-    dlam = math.radians(lon2 - lon1)
-    a = math.sin(dphi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlam / 2.0) ** 2
-    return 2.0 * radius_m * math.asin(min(1.0, math.sqrt(a)))
-
-
 def destination_point(
     lat: float, lon: float, bearing_deg: float, distance_m: float
 ) -> tuple[float, float]:
@@ -99,10 +87,5 @@ def circle_ring(lat: float, lon: float, radius_m: float, n: int = 24) -> list[li
     convention used by the isochrone polygon and the Overpass ``(poly:)``
     filter. Used to approximate a radius search as an Overpass polygon query.
     """
-    return [
-        [
-            destination_point(lat, lon, 360.0 * i / n, radius_m)[1],  # lon
-            destination_point(lat, lon, 360.0 * i / n, radius_m)[0],  # lat
-        ]
-        for i in range(n)
-    ]
+    points = (destination_point(lat, lon, 360.0 * i / n, radius_m) for i in range(n))
+    return [[plon, plat] for plat, plon in points]

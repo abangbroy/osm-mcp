@@ -5,6 +5,21 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Automated PyPI release on `v*` tags via Trusted Publishing, gated on the test
+  suite, lint, and a tag-vs-`pyproject` version check.
+
+### Changed
+- `server.json` rewritten against the 2025-09-29 registry schema: reverse-DNS
+  name `io.github.abangbroy/osm-mcp`, single-object root, required package
+  `version`. The previous file would have been rejected by the registry.
+- The server now advertises its own version over MCP rather than FastMCP's.
+- The FastMCP instance is built by the entry point instead of at import, so
+  importing `osm_mcp.server` no longer reads settings or opens HTTP clients.
+
+### Removed
+- Unused `geo.haversine_m`.
+
 ### Fixed
 - **Isochrone cache served the wrong mode.** The OSRM cache key was built from
   the routing profile, but `walk` and `transit` share the `foot` profile while

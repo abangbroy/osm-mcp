@@ -11,6 +11,7 @@ from __future__ import annotations
 from fastmcp import FastMCP
 from fastmcp.exceptions import ValidationError
 
+from osm_mcp import __version__
 from osm_mcp import tools as T
 from osm_mcp.cache import RateLimiter, TTLCacheWrapper
 from osm_mcp.clients.nominatim import NominatimClient
@@ -67,7 +68,9 @@ def build_server(ctx: ServerContext | None = None, *, settings: Settings | None 
     if ctx is None:
         ctx = _default_context(settings or get_settings())
 
-    mcp: FastMCP = FastMCP("osm-mcp")
+    # Without an explicit version FastMCP advertises its own, so clients would
+    # see the library version where this server's belongs.
+    mcp: FastMCP = FastMCP("osm-mcp", version=__version__)
 
     @mcp.tool
     def ping() -> dict[str, str]:
@@ -149,7 +152,3 @@ def build_server(ctx: ServerContext | None = None, *, settings: Settings | None 
         return await T.bbox_summary(ctx, min_lat, min_lon, max_lat, max_lon, categories)
 
     return mcp
-
-
-# Default server instance for the stdio entry point.
-mcp: FastMCP = build_server()

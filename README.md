@@ -200,11 +200,26 @@ All settings are environment-driven (see `.env.example`):
 
 ## Publishing
 
-v1 ships **stdio** transport. Publishing steps (run manually after build):
+v1 ships **stdio** transport. Releases are automated:
 
-1. **PyPI**: `python -m build && twine upload dist/*`.
-2. **Official MCP registry**: submit `server.json` (verified GitHub ownership) at
-   [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io).
+1. **PyPI** — pushing a `v*` tag runs
+   [`publish.yml`](.github/workflows/publish.yml), which re-runs the tests and
+   lint, verifies the tag matches the version in `pyproject.toml`, builds, and
+   uploads via [Trusted Publishing](https://docs.pypi.org/trusted-publishers/)
+   (OIDC — no API token is stored in the repo).
+
+   ```bash
+   git tag v0.1.0 && git push origin v0.1.0
+   ```
+
+   Requires a one-time pending publisher on PyPI — see the header comment in
+   `publish.yml` for the exact field values.
+
+2. **Official MCP registry** — submit `server.json` at
+   [registry.modelcontextprotocol.io](https://registry.modelcontextprotocol.io)
+   once the PyPI release is live. The server is registered as
+   `io.github.abangbroy/osm-mcp`; the `io.github.<user>/` namespace is what
+   proves GitHub ownership.
 
 > SSE-only transports are deprecated since MCP spec 2025-03-26. A **Streamable
 > HTTP** transport is the planned v2 stretch (no SSE).

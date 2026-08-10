@@ -1,38 +1,23 @@
 {
-  "$schema": "https://raw.githubusercontent.com/modelcontextprotocol/registry/main/docs/schema/mcp-server-registry.schema.json",
-  "servers": [
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "name": "io.github.abangbroy/osm-mcp",
+  "description": "Live OpenStreetMap geodata: geocoding, POI search, isochrones, and area density.",
+  "version": "0.1.0",
+  "websiteUrl": "https://github.com/abangbroy/osm-mcp",
+  "repository": {
+    "url": "https://github.com/abangbroy/osm-mcp",
+    "source": "github",
+    "id": "1329580528"
+  },
+  "packages": [
     {
-      "name": "osm-mcp",
-      "description": "An MCP server that gives any LLM client live geospatial data — geocoding, reverse geocoding, POI search, isochrones, and bounding-box density summaries — over open data (OSM Nominatim, Overpass, OSRM).",
-      "repository": {
-        "url": "https://github.com/abangbroy/osm-mcp",
-        "source": "github"
-      },
+      "registryType": "pypi",
+      "identifier": "osm-mcp",
       "version": "0.1.0",
-      "version_detail": {
-        "version": "0.1.0",
-        "release_date": "2026-08-06",
-        "is_latest": true
-      },
-      "packages": [
-        {
-          "registryType": "pypi",
-          "identifier": "osm-mcp",
-          "transport": {
-            "type": "stdio",
-            "command": "uvx",
-            "args": ["osm-mcp"]
-          }
-        }
-      ],
-      "remotes": [],
-      "tools": [
-        "geocode",
-        "reverse_geocode",
-        "pois",
-        "isochrone",
-        "bbox_summary"
-      ]
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      }
     }
   ]
 }
