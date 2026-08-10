@@ -120,6 +120,48 @@ async def test_bbox_out_of_range_rejected() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "bbox",
+    [
+        # South-west corner is north of the north-east corner.
+        {"min_lat": 3.16, "min_lon": 101.70, "max_lat": 3.14, "max_lon": 101.72},
+        # South-west corner is east of the north-east corner.
+        {"min_lat": 3.14, "min_lon": 101.72, "max_lat": 3.16, "max_lon": 101.70},
+        # Both axes inverted.
+        {"min_lat": 3.16, "min_lon": 101.72, "max_lat": 3.14, "max_lon": 101.70},
+    ],
+)
+async def test_inverted_bbox_rejected_before_upstream(bbox: dict[str, float]) -> None:
+    """A degenerate box must be refused at the boundary, not sent to Overpass.
+
+    Every coordinate here is individually in range, so the per-field bounds pass;
+    only the cross-field ordering rule catches it. Left unchecked, one bad call
+    burns up to three Overpass attempts via the retry loop.
+    """
+    mcp = _server()
+    with pytest.raises(ValidationError):
+        await mcp.call_tool("bbox_summary", bbox)
+
+
+@pytest.mark.asyncio
+async def test_degenerate_but_ordered_bbox_is_accepted() -> None:
+    """min == max is a zero-area box, but it is well-ordered — not a guardrail case.
+
+    It must reach the upstream (which is unreachable here), proving the check
+    rejects only genuine inversions rather than over-blocking.
+    """
+    mcp = _server()
+    with pytest.raises(Exception) as exc_info:
+        await mcp.call_tool(
+            "bbox_summary",
+            {"min_lat": 3.15, "min_lon": 101.71, "max_lat": 3.15, "max_lon": 101.71},
+        )
+    assert not isinstance(exc_info.value, ValidationError), (
+        "a well-ordered zero-area bbox must not be rejected by the ordering guardrail"
+    )
+
+
+@pytest.mark.asyncio
 async def test_schema_advertises_bounds_to_the_client_model() -> None:
     """The JSON schema is the prompt surface: the model must see the limits.
 

@@ -7,6 +7,11 @@ The ``Annotated`` aliases below are the input guardrails. They must be used on
 the tool signatures in ``server.py``, not only on the result models — a bound
 that exists only on a result rejects *after* the upstream call has already been
 spent, which defeats the point.
+
+Cross-field rules (e.g. bbox corner ordering) cannot be expressed as scalar
+``Annotated`` bounds, so they live in explicit precondition helpers such as
+:func:`bbox_order_error`, which the tool calls before touching an upstream. The
+matching validators on the result models are postconditions, not the guardrail.
 """
 
 from __future__ import annotations
@@ -55,6 +60,25 @@ CategoryList = Annotated[
         description=f"POI categories to query (enum-constrained, max {MAX_CATEGORIES}).",
     ),
 ]
+
+
+def bbox_order_error(min_lat: float, min_lon: float, max_lat: float, max_lon: float) -> str | None:
+    """Return why this bounding box is degenerate, or ``None`` if well-formed.
+
+    A cross-field rule cannot be expressed as an ``Annotated`` scalar bound, so
+    tools must call this explicitly *before* spending an upstream request — the
+    per-field ranges above pass happily on a box whose corners are swapped.
+
+    Returns a message rather than raising so this module stays free of any
+    transport/protocol dependency; the caller decides how to surface it. The
+    mirrored validator on :class:`BBoxSummaryResult` is the postcondition to
+    this precondition.
+    """
+    if min_lat > max_lat:
+        return f"min_lat ({min_lat}) must be <= max_lat ({max_lat})"
+    if min_lon > max_lon:
+        return f"min_lon ({min_lon}) must be <= max_lon ({max_lon})"
+    return None
 
 
 class GeoPoint(BaseModel):

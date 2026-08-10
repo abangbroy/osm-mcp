@@ -5,6 +5,17 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **Isochrone cache served the wrong mode.** The OSRM cache key was built from
+  the routing profile, but `walk` and `transit` share the `foot` profile while
+  travelling at different speeds. A `transit` request could return the cached
+  `walk` polygon — roughly 8x too small — with `mode` echoed back incorrectly.
+  The key is now built from the mode.
+- **Bounding-box ordering was validated too late.** `min_lat <= max_lat` and
+  `min_lon <= max_lon` were enforced only on the result model, so a
+  swapped-corner box reached Overpass — and its retries — before failing. The
+  check now runs at the tool boundary, before any upstream request is spent.
+
 ## [0.1.0] — 2026-08-06
 
 ### Added

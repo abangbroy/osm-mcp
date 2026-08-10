@@ -11,6 +11,7 @@ import httpx
 import pytest
 import respx
 
+from osm_mcp.cache import TTLCacheWrapper
 from osm_mcp.clients import IsochroneError
 from osm_mcp.clients.osrm import OSRMClient
 
@@ -26,6 +27,63 @@ def _client() -> OSRMClient:
         radius_levels=(1.0,),
         retry=None,
     )
+
+
+@respx.mock
+async def test_walk_and_transit_do_not_share_a_cache_entry() -> None:
+    """`walk` and `transit` both map to the OSRM `foot` profile but move at
+    different speeds, so they must not collapse into one cache entry.
+
+    Keying on the profile silently serves the first mode's polygon to the
+    second caller — including the wrong `mode` echoed back — and the model has
+    no way to detect it.
+    """
+    route = respx.route(method="GET", url__startswith=f"{BASE}/table/v1").respond(
+        200, json={"code": "Ok", "durations": [[0.0, 300.0, 300.0, 300.0, 300.0]]}
+    )
+    cache = TTLCacheWrapper(maxsize=128, ttl_seconds=3600)
+    client = OSRMClient(
+        base_url=BASE,
+        timeout=5.0,
+        bearings=[0.0, 90.0, 180.0, 270.0],
+        radius_levels=(1.0,),
+        retry=None,
+        cache=cache,
+    )
+
+    walk = await client.isochrone(lat=3.15, lon=101.71, mode="walk", minutes=10)
+    transit = await client.isochrone(lat=3.15, lon=101.71, mode="transit", minutes=10)
+    await client.aclose()
+
+    assert route.call_count == 2, "second mode was served from the first mode's cache entry"
+    assert walk.mode == "walk"
+    assert transit.mode == "transit"
+    # transit (4.0 m/s) reaches ~2.86x the radius of walk (1.4 m/s) => ~8.2x area.
+    assert transit.area_m2 > walk.area_m2 * 5
+
+
+@respx.mock
+async def test_same_mode_is_served_from_cache() -> None:
+    """The fix must not defeat caching: an identical call still hits once."""
+    route = respx.route(method="GET", url__startswith=f"{BASE}/table/v1").respond(
+        200, json={"code": "Ok", "durations": [[0.0, 300.0, 300.0, 300.0, 300.0]]}
+    )
+    cache = TTLCacheWrapper(maxsize=128, ttl_seconds=3600)
+    client = OSRMClient(
+        base_url=BASE,
+        timeout=5.0,
+        bearings=[0.0, 90.0, 180.0, 270.0],
+        radius_levels=(1.0,),
+        retry=None,
+        cache=cache,
+    )
+
+    first = await client.isochrone(lat=3.15, lon=101.71, mode="walk", minutes=10)
+    second = await client.isochrone(lat=3.15, lon=101.71, mode="walk", minutes=10)
+    await client.aclose()
+
+    assert route.call_count == 1
+    assert first.area_m2 == second.area_m2
 
 
 @respx.mock

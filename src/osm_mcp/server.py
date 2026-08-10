@@ -9,6 +9,7 @@ inject a custom :class:`tools.ServerContext` (real clients behind respx, or stub
 from __future__ import annotations
 
 from fastmcp import FastMCP
+from fastmcp.exceptions import ValidationError
 
 from osm_mcp import tools as T
 from osm_mcp.cache import RateLimiter, TTLCacheWrapper
@@ -27,6 +28,7 @@ from osm_mcp.models import (
     Minutes,
     POIsResult,
     RadiusM,
+    bbox_order_error,
 )
 from osm_mcp.tools import ServerContext
 
@@ -132,11 +134,18 @@ def build_server(ctx: ServerContext | None = None, *, settings: Settings | None 
         """Counts of key amenities inside a bounding box (a light density helper).
 
         Units: all coordinates decimal degrees. ``min`` is south-west,
-        ``max`` is north-east. ``categories`` defaults to a sensible set when
-        omitted.
+        ``max`` is north-east, so ``min_lat <= max_lat`` and
+        ``min_lon <= max_lon`` are required. ``categories`` defaults to a
+        sensible set when omitted.
         Example: bbox_summary(min_lat=3.14, min_lon=101.70,
                               max_lat=3.16, max_lon=101.72)
         """
+        # Cross-field precondition: reject a swapped-corner box here, before an
+        # upstream request (and its retries) are spent on a query that cannot
+        # succeed.
+        order_error = bbox_order_error(min_lat, min_lon, max_lat, max_lon)
+        if order_error is not None:
+            raise ValidationError(order_error)
         return await T.bbox_summary(ctx, min_lat, min_lon, max_lat, max_lon, categories)
 
     return mcp

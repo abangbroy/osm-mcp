@@ -17,6 +17,7 @@ from osm_mcp.models import (
     GeoPoint,
     IsochroneResult,
     POIsResult,
+    bbox_order_error,
 )
 
 # --- enums -----------------------------------------------------------------
@@ -131,6 +132,19 @@ def test_bbox_summary_rejects_inverted_bounds() -> None:
         )
 
 
+def test_bbox_summary_rejects_inverted_longitude_alone() -> None:
+    """Latitude ordered, longitude not — exercises the second postcondition branch."""
+    with pytest.raises(ValidationError):
+        BBoxSummaryResult(
+            min_lat=3.14,
+            min_lon=101.72,
+            max_lat=3.16,
+            max_lon=101.70,  # max < min -> invalid
+            total=0,
+            by_category=[],
+        )
+
+
 # --- config ----------------------------------------------------------------
 
 
@@ -150,3 +164,32 @@ def test_settings_reads_env(monkeypatch: pytest.MonkeyPatch) -> None:
     s = Settings(_env_file=None)
     assert s.user_agent == "test-agent/1.0"
     assert s.cache_maxsize == 512
+
+
+# --- bbox ordering precondition --------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "min_lat,min_lon,max_lat,max_lon",
+    [
+        (3.14, 101.70, 3.16, 101.72),  # normal
+        (3.15, 101.71, 3.15, 101.71),  # zero-area but ordered
+        (-90.0, -180.0, 90.0, 180.0),  # whole world
+    ],
+)
+def test_bbox_order_error_accepts_well_ordered(
+    min_lat: float, min_lon: float, max_lat: float, max_lon: float
+) -> None:
+    assert bbox_order_error(min_lat, min_lon, max_lat, max_lon) is None
+
+
+def test_bbox_order_error_reports_inverted_latitude() -> None:
+    msg = bbox_order_error(3.16, 101.70, 3.14, 101.72)
+    assert msg is not None
+    assert "min_lat" in msg and "max_lat" in msg
+
+
+def test_bbox_order_error_reports_inverted_longitude() -> None:
+    msg = bbox_order_error(3.14, 101.72, 3.16, 101.70)
+    assert msg is not None
+    assert "min_lon" in msg and "max_lon" in msg

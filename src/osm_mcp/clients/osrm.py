@@ -134,7 +134,11 @@ class OSRMClient:
                 lat=lat, lon=lon, mode=mode, minutes=minutes, polygon=boundary, area_m2=area_m2
             )
 
-        key = make_key("OSRMClient.isochrone", (lat, lon, profile, minutes), {})
+        # Key on `mode`, not `profile`: several modes share one OSRM profile
+        # (walk and transit both route as `foot`) but travel at different
+        # speeds, so they sample different radii and yield different polygons.
+        # Keying on the profile would serve one mode's result to the other.
+        key = make_key("OSRMClient.isochrone", (lat, lon, mode, minutes), {})
         return await self._guarded(key, fetch)
 
     @staticmethod
